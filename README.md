@@ -1,105 +1,74 @@
-# kufok
+# pobem
 
-kufok exists because inline comment on INI and config files kept going wrong in our scripts.
+pobem is a minifier for scalable graphics that reduces size and confirms the rendering is unchanged.
 
-Inline comment checks for INI and config files (python, single file, no dependencies)
+## Bloat
 
-## Documentation
+Design applications leave behind their own data, orphaned definitions, hidden objects and absurd numeric precision. Tiny artwork often weighs thirty times what it should. Aggressive cleanup can damage a drawing subtly enough that nobody sees it for a while.
 
-- [Usage](./USAGE.md)
-- [Design](./DESIGN.md)
-
-## Quick start
+## Usage
 
 ```sh
-python -m kufok sample.ini
+pobem badge.svg -o badge.small.svg
+pobem --verify --precision 3 assets/glyphs/
+pobem map.svg --keep-ids 'region-*'
 ```
 
-From code:
+Output is streamed unless a destination is given.
 
-```python
-from main import run
+## Passes
 
-code = run(["--json", "sample.ini"])
-raise SystemExit(code)
-```
+- Remove comments, metadata and editor namespaces.
+- Delete definitions that nothing references.
+- Trim decimals.
+- Rewrite path data compactly, choosing whichever form is briefer.
+- Flatten wrappers with no effect.
+- Deduplicate presentation rules.
 
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
+## Verification
 
-## The problem
+Both versions are rendered at multiple scales and differences measured. When they diverge, the tool narrows down the guilty transformation, skips it and tells you. Rounding tends to be the offender for drawings displayed big.
 
-Edge cases drive this project. Example one: repeated keys either override, append or raise, depending on the library. Example two: there is no INI standard; every parser picks its own comment and escape rules.
+## Things that must survive
 
-## Setup
+External code may rely on ids that appear unused inside the drawing. Keep them with `--keep-ids`. Title and description elements are retained by default because screen readers use them, and removing them saves almost nothing. The `viewBox` is never removed, since scaling depends on it.
 
-```sh
-pip install git+https://github.com/tahuq/kufok
-```
+## Security
 
-Zero dependencies; requires Python 3.10 or newer.
+SVG can carry scripts, event handlers and references to remote resources. A sanitising switch removes active content, sensible for untrusted submissions. Behaviour is only altered when you request it.
 
-## Checks
+## Size summary
 
-- Line continuation with leading whitespace is a Python configparser feature.
-- Keys outside any section are accepted by some parsers and rejected by others.
-- Inline comments after a value are part of the value for some parsers.
-- Section names may or may not be case-sensitive.
+Sizes are listed plain and compressed. Network transfer depends on the gzipped number, which tends to shrink far less.
 
-## Command-line options
+## Exit status
 
-| Option | Effect |
-|---|---|
-| `--apply` | write fixes to a new file |
-| `--json` | emit a JSON array of findings |
-| `--first N` | check only the first N settings |
-| `--stop` | halt after the first failing check |
-| `--no-output` | only the exit status matters |
+It exits 0 on success, 1 if verification forced a pass to be skipped and 2 for invalid XML.
 
-## Not supported
+## Running twice
 
-No automatic repair of broken settings; they are listed instead.
+A second pass is a no-op, hence safe to run automatically before every commit.
 
-## Common questions
+## Animations
 
-**Same input, same output?**
-Yes, byte for byte.
+Animated graphics are treated cautiously since apparently idle nodes can be referenced over time.
 
-**CI friendly?**
-Yes; exit status plus optional JSON.
+## Inline styles and fonts
 
-**Does it touch the original INI and config files?**
-Never. Fixes, if requested, go to a new file.
+Live text relies on installed typefaces and may shift elsewhere. The tool warns about this and suggests converting text to paths in the editor, which it does not attempt itself.
 
+## Directory runs
 
-## Reporting issues
+Given a folder, it processes every file, prints a table and totals the savings. Files that would grow are left as they were.
 
-Pull requests should add a test that fails before the fix.
+## Configuration
 
-## Reference
+A settings file disables chosen steps, and an inline marker protects one node.
 
-Repeated keys either override, append or raise, depending on the library. There is no INI standard; every parser picks its own comment and escape rules. Line continuation with leading whitespace is a Python configparser feature. Keys outside any section are accepted by some parsers and rejected by others. Inline comments after a value are part of the value for some parsers. Section names may or may not be case-sensitive.
+## Installing
 
-## Example run
+Verification requires an SVG rasteriser to be available; without one the flag stops with a clear message instead of silently skipping the check.
 
-```
-[WARN] kufok setting=1 repeated keys either override, append or raise, depending on
-[FIXABLE] kufok setting=2 there is no INI standard; every parser picks its own comment
-[FIXABLE] kufok setting=3 line continuation with leading whitespace is a Python config
-[WARN] kufok setting=4 keys outside any section are accepted by some parsers and re
-[WARN] kufok setting=5 inline comments after a value are part of the value for some
-[WARN] kufok setting=6 section names may or may not be case-sensitive
-[FIXABLE] kufok setting=7 repeated keys either override, append or raise, depending on
-[WARN] kufok setting=8 there is no INI standard; every parser picks its own comment
-```
+## Raster payloads
 
-## How it is tested
-
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
-
-## Principles
-
-Everything is a command-line option. Fails closed; options open it up. Results on stdout, errors on stderr.
-
-## Releases
-
-- 0.1.0 published as a GitHub release.
+Raster pictures stored inside a drawing as base64 usually dominate its size, and none of the vector passes can help with them. They are listed with their dimensions so you can decide to link or recompress them.
